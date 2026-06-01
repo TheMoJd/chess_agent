@@ -1,0 +1,4 @@
+# Les scripts shell DOIVENT rester en LF : exécutés sur le VPS Linux, des
+# fins de ligne CRLF casseraient le shebang (`#!/usr/bin/env bash\r`).
+*.sh text eol=lf
+*.Caddyfile text eol=lf

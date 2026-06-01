@@ -4,6 +4,11 @@ Ce guide concerne le **déploiement en production** sur le VPS Hetzner (CX22, Ub
 
 Pour le développement local, voir [README.md](README.md).
 
+> **Runbook scripté (recommandé)** : le déploiement est outillé dans
+> [`vps-infra/`](vps-infra/README.md) — `seed-milvus.sh` (ingestion one-time),
+> `deploy.sh` (mise à jour), `caddy-snippet.Caddyfile` (route Caddy). Ce
+> `DEPLOY.md` documente le détail manuel ; en pratique, lance les scripts.
+
 ---
 
 ## Architecture
@@ -132,28 +137,52 @@ docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 
 ## Premier déploiement
 
+⚠️ **Ordre important** : le backend refuse de démarrer tant que la collection
+Milvus est absente (`app/main.py` lève `RuntimeError` → crash-loop). Il faut donc
+**ingérer d'abord**, démarrer la stack ensuite.
+
+### 1. Ingérer les chunks Wikichess (UNE FOIS)
+
 ```bash
 cd ~/apps/chess-agent
-
-# Build + démarrage de la stack complète en mode prod
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-
-# Vérifier
-docker compose ps                      # tous les services UP, milvus en "healthy"
-docker compose logs -f backend         # tail logs backend
+bash vps-infra/seed-milvus.sh
 ```
 
-Patienter ~90s pour que Milvus passe `healthy` (start_period long).
-
-### Ingérer les chunks Wikichess (UNE FOIS)
+Ce script démarre Milvus, attend qu'il soit `healthy` (~90s), puis régénère et
+ingère ~83 chunks dans **un seul conteneur éphémère**. Détails sous le capot :
 
 ```bash
-docker compose exec backend python scripts/fetch_wikichess.py
-docker compose exec backend python scripts/chunk_wikichess.py
-docker compose exec backend python scripts/ingest_chunks.py
+# Équivalent manuel (ce que fait seed-milvus.sh) :
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d etcd minio milvus
+# … attendre que chess_agent_milvus soit healthy …
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+  -e MILVUS_HOST_OVERRIDE=milvus backend \
+  bash -lc "python scripts/fetch_wikichess.py && python scripts/chunk_wikichess.py && python scripts/ingest_chunks.py"
 ```
 
-Tu dois voir 83 chunks ingérés dans Milvus à la fin.
+Pourquoi pas `docker compose exec backend python …` ? Parce que (1) le backend
+crash-loop tant que la collection n'existe pas → `exec` impossible, et (2)
+`ingest_chunks.py` lit `MILVUS_HOST_OVERRIDE` (défaut `localhost`) — sans
+`-e MILVUS_HOST_OVERRIDE=milvus`, il ne joint pas le conteneur Milvus. De plus,
+les 3 étapes doivent tourner dans **le même** conteneur (`/app/data` n'est pas un
+volume monté, donc les fichiers intermédiaires seraient perdus entre deux `run`).
+
+### 2. Démarrer la stack complète
+
+```bash
+bash vps-infra/deploy.sh
+```
+
+Ou, manuellement :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps    # tous UP, milvus "healthy"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f backend
+```
+
+Au démarrage, Milvus recharge la collection en mémoire (~90-120s à froid) avant
+que le backend réponde — c'est normal.
 
 ### Vérifier
 
@@ -174,6 +203,11 @@ curl https://chess.duckdns.org/api/v1/healthcheck
 ```bash
 ssh <ssh-user>@<vps-ip>
 cd ~/apps/chess-agent
+bash vps-infra/deploy.sh        # git pull + build + up + healthcheck
+```
+
+Équivalent manuel :
+```bash
 git pull
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```

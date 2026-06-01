@@ -1,7 +1,7 @@
 # Étude de faisabilité — Indexation vidéo par position (board-to-FEN) exposée en serveur MCP
 
 **Projet** : Chess Agent — POC FFE · Volet stratégique (étude, non implémentée)
-**Auteur** : IA Engineer junior · **Date** : 2026-05-27
+**Auteur** : Moetez JAOEUD · **Date** : 2026-05-27
 **Commanditaire** : Alan (responsable technique) / Fédération Française des Échecs
 
 > Livrable en trois parties, conformément à la demande :

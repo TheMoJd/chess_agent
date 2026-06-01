@@ -27,6 +27,18 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Active le niveau INFO sur le logger racine pour que les `logger.info(...)` de
+# l'app remontent dans `docker compose logs`. Par défaut, Python filtre INFO
+# (seuil root = WARNING) — sans cette config, le JWT warning passait mais le
+# « Lifespan startup » et les logs de progression Milvus restaient invisibles.
+# `force=True` est requis : uvicorn pose son handler sur le root avant nous,
+# et sans `force` basicConfig devient no-op silencieux.
+logging.basicConfig(
+    level=settings.LOG_LEVEL,
+    format="%(asctime)s %(levelname)s %(name)s - %(message)s",
+    force=True,
+)
+
 
 def _client_ip(request: Request) -> str:
     """Récupère l'IP réelle du client (gère X-Forwarded-For derrière Caddy).
@@ -74,7 +86,16 @@ async def lifespan(app: FastAPI):
             "Lance d'abord `python scripts/ingest_chunks.py`."
         )
     collection = Collection(settings.MILVUS_COLLECTION)
+    # Démarrage à froid : Milvus reconstruit l'index HNSW en mémoire depuis
+    # MinIO/etcd, ce qui prend ~90-120s la 1re fois. Ses healthchecks /healthz
+    # passent à "healthy" AVANT que les collections soient loadables, d'où
+    # cette annonce explicite pour qu'on sache qu'on n'est pas planté.
+    logger.info(
+        "Chargement de la collection Milvus '%s' (peut prendre ~2 min au démarrage à froid)…",
+        settings.MILVUS_COLLECTION,
+    )
     collection.load()
+    logger.info("Collection Milvus chargée (%d entités)", collection.num_entities)
     app.state.milvus_collection = collection
     app.state.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     app.state.http_client = httpx.AsyncClient(timeout=settings.HTTP_TIMEOUT_SECONDS)
