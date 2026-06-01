@@ -9,7 +9,7 @@ Ce document décrit l'architecture en 6 vues complémentaires (système, backend
 | # | Décision | Choix |
 |---|---|---|
 | 1 | Architecture agent | Pure agentique (LangGraph + LLM tool-calling) |
-| 2 | LLM | **GPT-4o** (OpenAI) |
+| 2 | LLM | **GPT** (OpenAI) |
 | 3 | Forme du graphe | **ReAct** standard (`create_react_agent`) |
 | 4 | Streaming reasoning trace | **SSE** (Server-Sent Events) via `astream_events` |
 | 5 | State management Angular | **Signals** (Angular 17+) |
