@@ -16,7 +16,7 @@
 # Cibles = container_name fixés dans docker-compose.yml (chess_agent_backend,
 # chess_agent_frontend), pas le pattern auto <dossier>-<service>-1.
 
-chess.duckdns.org {
+chess-agent.duckdns.org {
 	encode gzip zstd
 
 	# Défense en profondeur : aucun upload attendu côté app.

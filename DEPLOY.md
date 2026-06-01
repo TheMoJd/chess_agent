@@ -17,7 +17,7 @@ Pour le développement local, voir [README.md](README.md).
                 Internet
                    │
                    ▼
-           chess.duckdns.org (HTTPS)
+           chess-agent.duckdns.org (HTTPS)
                    │
                    ▼
             ┌──────────────┐
@@ -49,13 +49,13 @@ Le **frontend** sert uniquement les statics Angular (pas de proxy /api dedans). 
 ### 1. DNS DuckDNS
 
 Sur https://www.duckdns.org :
-- Domaine : `chess` (donne `chess.duckdns.org`)
+- Domaine : `chess` (donne `chess-agent.duckdns.org`)
 - IP : `<vps-ip>`
 - Sauver
 
 Vérifier la propagation (~1-2 min) :
 ```bash
-nslookup chess.duckdns.org
+nslookup chess-agent.duckdns.org
 ```
 
 ### 2. Cloner le repo sur le VPS
@@ -105,7 +105,7 @@ docker network create web
 # Tuteur IA d'ouvertures aux échecs.
 # Frontend Angular + Backend FastAPI/LangGraph + Milvus + MongoDB.
 
-chess.duckdns.org {
+chess-agent.duckdns.org {
     encode gzip zstd
 
     # Limite l'upload (pas attendu mais défense en profondeur)
@@ -186,13 +186,13 @@ que le backend réponde — c'est normal.
 
 ### Vérifier
 
-Ouvre `https://chess.duckdns.org` dans un navigateur :
+Ouvre `https://chess-agent.duckdns.org` dans un navigateur :
 - Premier accès : 10-30s d'attente (Caddy obtient le certificat Let's Encrypt).
 - Suivants : instantané, cadenas vert.
 
 Test API :
 ```bash
-curl https://chess.duckdns.org/api/v1/healthcheck
+curl https://chess-agent.duckdns.org/api/v1/healthcheck
 # → {"status":"ok"}
 ```
 
@@ -247,11 +247,11 @@ Si la stack consomme >2 GB stable et Hetzner kill des conteneurs :
 ## Troubleshooting
 
 ### Le certificat HTTPS n'est pas émis
-- Vérifier la propagation DNS : `nslookup chess.duckdns.org` doit renvoyer `<vps-ip>`.
+- Vérifier la propagation DNS : `nslookup chess-agent.duckdns.org` doit renvoyer `<vps-ip>`.
 - Logs Caddy : `docker logs caddy --tail 50`.
 - Attendre 2 min entre l'ajout DNS et le premier accès.
 
-### `502 Bad Gateway` sur `chess.duckdns.org`
+### `502 Bad Gateway` sur `chess-agent.duckdns.org`
 - Le conteneur `chess_agent_frontend` n'est pas joignable depuis Caddy.
 - Vérifier qu'il est bien sur le réseau `web` : `docker network inspect web | grep chess_agent_frontend`.
 - Si absent, c'est que le compose.prod.yml n'a pas été appliqué — rejouer la commande `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
@@ -278,6 +278,6 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml down -v
 # -v supprime aussi les volumes (Mongo + Milvus persistants)
 ```
 
-Retirer le bloc `chess.duckdns.org { ... }` du Caddyfile, puis reload Caddy.
+Retirer le bloc `chess-agent.duckdns.org { ... }` du Caddyfile, puis reload Caddy.
 
 Sur DuckDNS, retirer le sous-domaine `chess`.

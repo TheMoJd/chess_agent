@@ -19,7 +19,7 @@ services:
   # === Frontend Angular ===
   # Build multi-stage : Angular build → nginx serve (statics only).
   # En local : exposé sur ${FRONTEND_PORT}, tape directement http://localhost:8000 (env dev).
-  # Sur VPS : Caddy proxifie chess.duckdns.org/api/* → backend:8000 (cf. docker-compose.prod.yml).
+  # Sur VPS : Caddy proxifie chess-agent.duckdns.org/api/* → backend:8000 (cf. docker-compose.prod.yml).
   frontend:
     build:
       context: ./frontend

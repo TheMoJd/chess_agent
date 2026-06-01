@@ -8,7 +8,7 @@
 # Prérequis (one-time, voir vps-infra/README.md) :
 #   - .env de prod rempli (clés OpenAI/YouTube, JWT_SECRET, ENVIRONMENT=production)
 #   - collection Milvus déjà peuplée via ./vps-infra/seed-milvus.sh
-#   - sous-domaine chess.duckdns.org + bloc Caddyfile global en place
+#   - sous-domaine chess-agent.duckdns.org + bloc Caddyfile global en place
 #
 set -euo pipefail
 
@@ -53,4 +53,4 @@ if [ "$ok" -ne 1 ]; then
 fi
 
 echo ""
-echo "==> Déploiement terminé. Vérifie : curl https://chess.duckdns.org/api/v1/healthcheck"
+echo "==> Déploiement terminé. Vérifie : curl https://chess-agent.duckdns.org/api/v1/healthcheck"

@@ -16,12 +16,12 @@ Ton VPS héberge déjà plusieurs apps derrière **un seul Caddy** (repo sépar�
 
 Chess Agent suit cette convention : son [`../docker-compose.prod.yml`](../docker-compose.prod.yml)
 retire les ports et branche backend + frontend sur le réseau `web`. Caddy route
-`chess.duckdns.org/api/*` → backend, le reste → frontend Angular.
+`chess-agent.duckdns.org/api/*` → backend, le reste → frontend Angular.
 
 ```
 Internet → Caddy global (80/443, HTTPS auto)
             ├─ <other-app>.duckdns.org      → Redline AI
-            └─ chess.duckdns.org          → Chess Agent
+            └─ chess-agent.duckdns.org          → Chess Agent
                    ├─ /api/*, /docs       → chess_agent_backend:8000
                    └─ /                    → chess_agent_frontend:80
                           │ réseau interne chess_net
@@ -33,7 +33,7 @@ Internet → Caddy global (80/443, HTTPS auto)
 | Fichier | Rôle |
 |---------|------|
 | `README.md` | Ce runbook |
-| `caddy-snippet.Caddyfile` | Bloc `chess.duckdns.org` à coller dans le Caddyfile **global** |
+| `caddy-snippet.Caddyfile` | Bloc `chess-agent.duckdns.org` à coller dans le Caddyfile **global** |
 | `seed-milvus.sh` | **One-time** : ingère le corpus Wikichess dans Milvus |
 | `deploy.sh` | **Récurrent** : git pull + build + up + healthcheck |
 
@@ -47,7 +47,7 @@ Sur [duckdns.org](https://www.duckdns.org), ajouter le sous-domaine `chess` →
 `<vps-ip>`. Vérifier la propagation (~1-2 min) :
 
 ```bash
-nslookup chess.duckdns.org   # doit renvoyer <vps-ip>
+nslookup chess-agent.duckdns.org   # doit renvoyer <vps-ip>
 ```
 
 ### 2. Caddy global — ajouter la route
@@ -163,16 +163,16 @@ $COMPOSE ps                                    # tout Up, milvus = healthy
 $COMPOSE logs backend | grep "Lifespan startup"  # "Milvus (83 entités) … prêts"
 docker network inspect web | grep chess_agent  # backend + frontend sur le réseau web
 
-curl https://chess.duckdns.org/api/v1/healthcheck
+curl https://chess-agent.duckdns.org/api/v1/healthcheck
 # → {"status":"ok"}
 
-curl "https://chess.duckdns.org/api/v1/vector-search?q=Sicilian+Defence&top_k=3"
+curl "https://chess-agent.duckdns.org/api/v1/vector-search?q=Sicilian+Defence&top_k=3"
 # → résultats RAG (valide que Milvus est peuplé)
 
 docker stats --no-stream                        # RAM totale VPS < ~3.5 GB
 ```
 
-Dans le navigateur : ouvrir `https://chess.duckdns.org`, jouer un coup → l'agent
+Dans le navigateur : ouvrir `https://chess-agent.duckdns.org`, jouer un coup → l'agent
 réagit dans le panneau de droite, le texte **streame token par token** (valide
 `flush_interval -1` côté Caddy).
 
@@ -188,7 +188,7 @@ réagit dans le panneau de droite, le texte **streame token par token** (valide
 | Backend refuse de démarrer, log JWT | `JWT_SECRET` faible/placeholder en prod | mettre un secret >= 32 chars (`openssl rand -hex 32`) |
 | Ingestion : `OPENAI_API_KEY missing or placeholder` | clé absente du `.env` | renseigner `OPENAI_API_KEY` |
 | Ingestion ne joint pas Milvus | `MILVUS_HOST_OVERRIDE` non passé | utiliser `seed-milvus.sh` (qui force `=milvus`) |
-| Cert HTTPS non émis | DNS pas propagé / rate-limit Let's Encrypt | `nslookup chess.duckdns.org` ; ne pas relancer Caddy en boucle |
+| Cert HTTPS non émis | DNS pas propagé / rate-limit Let's Encrypt | `nslookup chess-agent.duckdns.org` ; ne pas relancer Caddy en boucle |
 | Le front tape `localhost:8000` | build sans `--configuration production` | rebuild : `$COMPOSE build --no-cache frontend` |
 | OOM / conteneurs killés | RAM saturée | `$COMPOSE restart milvus` ; sinon Milvus-Lite ou upgrade CX32 |
 
@@ -199,5 +199,5 @@ cd ~/apps/chess-agent
 docker compose -f docker-compose.yml -f docker-compose.prod.yml down -v   # -v = supprime aussi les volumes (Milvus + Mongo)
 ```
 
-Retirer le bloc `chess.duckdns.org` du Caddyfile global + reload Caddy, puis
+Retirer le bloc `chess-agent.duckdns.org` du Caddyfile global + reload Caddy, puis
 supprimer le sous-domaine `chess` sur DuckDNS.
