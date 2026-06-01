@@ -1,4 +1,3 @@
-enonce.md
 
 # Python
 __pycache__/
@@ -6,6 +5,7 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+enonce.md
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -35,3 +35,5 @@ Thumbs.db
 data/
 *.bin
 .gstack/
+
+docs/soutenance

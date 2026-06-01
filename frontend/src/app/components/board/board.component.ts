@@ -11,7 +11,7 @@ import {
 import { NgxChessBoardModule, NgxChessBoardView } from 'ngx-chess-board';
 
 import { ChatService } from '../../services/chat.service';
-import { ChessService } from '../../services/chess.service';
+import { ChessService, INITIAL_FEN } from '../../services/chess.service';
 
 interface MoveChangeEvent {
   move?: string;
@@ -89,7 +89,10 @@ export class BoardComponent {
       // sinon undo en jouant les noirs fait basculer visuellement en blancs.
       const needsReverse = desiredColor === 'black';
       this.currentOrientation = desiredColor;
-      const isInitial = this.chess.moveCount() === 0;
+      // Piloté par la FEN, PAS par moveCount : une conversation rouverte a
+      // moveCount === 0 mais une position restaurée non-initiale. reset() ne
+      // doit servir QUE pour le vrai départ ; sinon on pose la FEN explicite.
+      const isInitial = desiredFen === INITIAL_FEN;
       queueMicrotask(() => {
         if (isInitial) this.board.reset();
         else this.board.setFEN(desiredFen);

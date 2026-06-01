@@ -9,19 +9,65 @@ Deux endpoints :
 """
 import json
 import logging
+from datetime import datetime, timezone
 from typing import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.deps import consume_quota
+from app.config import settings
 from app.models.chat import ChatRequest, ChatResponse, ToolCallTrace
 from app.models.user import UserPublic
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["Agent"])
+
+# Longueur max du titre auto-dérivé (premier message tronqué).
+_TITLE_MAX_LEN = 60
+
+
+async def _upsert_conversation(
+    db: AsyncIOMotorDatabase, user_id: str, payload: ChatRequest
+) -> None:
+    """Enregistre/rafraîchit les métadonnées de la conversation (sidebar).
+
+    La collection `conversations` ne sert qu'à LISTER et titrer — le contenu
+    vit dans les checkpoints LangGraph. À chaque message :
+    - `$set` : last_fen + updated_at (la conversation remonte en tête de liste).
+    - `$setOnInsert` : title + created_at, figés à la création. Le titre est le
+      1er message tronqué (il porte déjà le préfixe couleur ajouté côté front ;
+      les tags `[user_color]/[FEN]` ne sont PAS dedans — ils sont injectés plus
+      tard par `_build_user_message`).
+
+    Best-effort : une erreur ici ne doit pas faire échouer le /chat (le coeur
+    métier, c'est la réponse de l'agent). On loggue et on continue.
+    """
+    now = datetime.now(timezone.utc)
+    title = payload.message.strip()[:_TITLE_MAX_LEN] or "Nouvelle conversation"
+    try:
+        await db.conversations.update_one(
+            {"user_id": user_id, "session_id": payload.session_id},
+            {
+                "$set": {"last_fen": payload.fen, "updated_at": now},
+                "$setOnInsert": {
+                    "user_id": user_id,
+                    "session_id": payload.session_id,
+                    "title": title,
+                    "created_at": now,
+                },
+            },
+            upsert=True,
+        )
+    except Exception:
+        logger.exception(
+            "Conversation upsert failed for user=%s session=%s",
+            user_id,
+            payload.session_id,
+        )
 
 
 def _build_user_message(payload: ChatRequest) -> str:
@@ -82,6 +128,8 @@ async def chat(
     chaque step du graph est snapshoté, permettant time-travel debugging.
     """
     agent = request.app.state.agent
+    db = request.app.state.mongo_client[settings.MONGO_DB]
+    await _upsert_conversation(db, user.id, payload)
 
     # Injection du FEN dans le message courant (contexte du tour uniquement,
     # pas dans l'historique persistant — la position d'un tour passé est périmée).
@@ -130,6 +178,8 @@ async def chat_stream(
     pas en tant que tokens — sinon on streamerait le JSON des tool calls.
     """
     agent = request.app.state.agent
+    db = request.app.state.mongo_client[settings.MONGO_DB]
+    await _upsert_conversation(db, user.id, payload)
 
     content = _build_user_message(payload)
 

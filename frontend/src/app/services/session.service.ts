@@ -28,4 +28,16 @@ export class SessionService {
     }
     this.sessionId.set(id);
   }
+
+  /** Bascule sur une conversation existante (clic dans la sidebar).
+   *
+   * Contrairement à reset() qui génère un nouvel UUID, on adopte ici le
+   * session_id d'une conversation passée pour que les prochains /chat
+   * poursuivent le bon thread LangGraph. */
+  setSessionId(id: string): void {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(this.STORAGE_KEY, id);
+    }
+    this.sessionId.set(id);
+  }
 }

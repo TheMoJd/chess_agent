@@ -5,6 +5,7 @@ import { ChatRequest, ToolCallTrace } from '../models/chat.model';
 import { Message } from '../models/message.model';
 import { AuthService } from './auth.service';
 import { ChessService, UserColor } from './chess.service';
+import { ConversationService } from './conversation.service';
 import { SessionService } from './session.service';
 
 /**
@@ -26,6 +27,7 @@ export class ChatService {
   private readonly session = inject(SessionService);
   private readonly chess = inject(ChessService);
   private readonly auth = inject(AuthService);
+  private readonly conversations = inject(ConversationService);
   private readonly url = `${environment.apiBaseUrl}/chat/stream`;
 
   readonly messages = signal<Message[]>([]);
@@ -318,6 +320,9 @@ export class ChatService {
         // décrémenté avant le stream — on relit pour synchroniser le badge
         // du header. error: noop → si /me échoue (401), l'intercepteur logout.
         this.auth.refreshMe().subscribe({ error: () => {} });
+        // Rafraîchit la sidebar : la conversation vient d'être créée/mise à
+        // jour côté backend (titre au 1er message, remontée en tête de liste).
+        this.conversations.list().subscribe({ error: () => {} });
         break;
       case 'error':
         this.error.set((data as { detail: string }).detail);
@@ -389,6 +394,26 @@ export class ChatService {
     }
     this.streamingMessageId = null;
     this.messages.set([]);
+    this.error.set(null);
+    this.loading.set(false);
+    this.lastAnalyzedMoveCount.set(0);
+  }
+
+  /** Remplace l'historique affiché par celui d'une conversation rouverte.
+   *
+   * Annule un éventuel stream en vol (on change de conversation), puis pose
+   * les messages reconstruits par le backend. `lastAnalyzedMoveCount` est
+   * remis à 0 car le board est restauré sans historique de coups jouable
+   * (cf. ChessService.loadPosition) — le bouton "Lancer l'analyse" ne
+   * s'activera qu'après un nouveau coup.
+   */
+  loadHistory(messages: Message[]): void {
+    if (this.inFlight) {
+      this.inFlight.abort();
+      this.inFlight = null;
+    }
+    this.streamingMessageId = null;
+    this.messages.set(messages);
     this.error.set(null);
     this.loading.set(false);
     this.lastAnalyzedMoveCount.set(0);

@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse
 from app.agent.builder import build_agent
 from app.api.auth import register_auth_routes
 from app.api.chat import router as chat_router
+from app.api.conversations import router as conversations_router
 from app.api.evaluate import router as evaluate_router
 from app.api.healthcheck import router as healthcheck_router
 from app.api.moves import router as moves_router
@@ -87,6 +88,13 @@ async def lifespan(app: FastAPI):
     # `create_index` est idempotent → safe à appeler à chaque startup.
     await mongo_client[settings.MONGO_DB]["users"].create_index("email", unique=True)
 
+    # Index unique (user_id, session_id) sur conversations : un thread = une
+    # entrée par utilisateur. Garantit l'idempotence de l'upsert et accélère
+    # le listing filtré par user_id. Idempotent → safe à chaque startup.
+    await mongo_client[settings.MONGO_DB]["conversations"].create_index(
+        [("user_id", 1), ("session_id", 1)], unique=True
+    )
+
     checkpointer = AsyncMongoDBSaver(mongo_client, db_name=settings.MONGO_DB)
     app.state.mongo_client = mongo_client
     app.state.checkpointer = checkpointer
@@ -145,3 +153,4 @@ app.include_router(evaluate_router)
 app.include_router(vector_search_router)
 app.include_router(videos_router)
 app.include_router(chat_router)
+app.include_router(conversations_router)

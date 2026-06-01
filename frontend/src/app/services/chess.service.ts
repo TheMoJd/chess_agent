@@ -9,6 +9,12 @@ export type UserColor = 'white' | 'black';
 
 const COLOR_STORAGE_KEY = 'chess_agent_user_color';
 
+/** Position de départ standard. Exportée pour que board.component sache
+ *  distinguer "reset au départ" (board.reset()) d'une restauration de FEN
+ *  arbitraire (board.setFEN(fen)). */
+export const INITIAL_FEN =
+  'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
 /**
  * État du jeu côté front.
  *
@@ -24,12 +30,14 @@ const COLOR_STORAGE_KEY = 'chess_agent_user_color';
  */
 @Injectable({ providedIn: 'root' })
 export class ChessService {
-  private readonly INITIAL_FEN =
-    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  /** Position "de base" courante : départ standard, OU une position restaurée
+   *  depuis une conversation rouverte. La FEN effective = dernier coup joué
+   *  par-dessus cette base. */
+  readonly baseFen = signal<string>(INITIAL_FEN);
 
   readonly history = signal<MoveRecord[]>([]);
   readonly fen = computed(
-    () => this.history().at(-1)?.fenAfter ?? this.INITIAL_FEN,
+    () => this.history().at(-1)?.fenAfter ?? this.baseFen(),
   );
   readonly canUndo = computed(() => this.history().length > 0);
   readonly moveCount = computed(() => this.history().length);
@@ -47,6 +55,20 @@ export class ChessService {
 
   reset(): void {
     this.history.set([]);
+    this.baseFen.set(INITIAL_FEN);
+  }
+
+  /** Restaure l'échiquier sur une position donnée (conversation rouverte).
+   *
+   * On vide l'historique de coups et on pose `fen` comme base. Conséquence
+   * assumée (POC) : `canUndo` est faux — l'utilisateur ne peut pas remonter
+   * les coups d'avant la restauration (l'historique jouable n'est pas
+   * reconstruit, seul le dernier FEN est connu). Il peut continuer à jouer
+   * normalement à partir de cette position.
+   */
+  loadPosition(fen: string | null): void {
+    this.history.set([]);
+    this.baseFen.set(fen ?? INITIAL_FEN);
   }
 
   toggleUserColor(): UserColor {
