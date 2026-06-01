@@ -11,6 +11,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
+# Scripts d'ingestion/maintenance (fetch/chunk/ingest Wikichess, sanity checks).
+# Pas utilisés par le runtime (uvicorn), mais nécessaires pour
+# `docker compose run/exec backend python scripts/...` (seed Milvus).
+COPY scripts ./scripts
+
 EXPOSE 8000
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

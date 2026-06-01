@@ -44,7 +44,8 @@ for i in $(seq 1 36); do  # 36 × 5s = 3 min max
 done
 
 echo "==> Ingestion Wikichess (fetch → chunk → ingest) dans UN conteneur éphémère…"
-$COMPOSE run --rm -e MILVUS_HOST_OVERRIDE=milvus backend bash -lc \
+# --build : reconstruit l'image backend pour embarquer scripts/ (sinon /app/scripts absent).
+$COMPOSE run --rm --build -e MILVUS_HOST_OVERRIDE=milvus backend bash -lc \
   "python scripts/fetch_wikichess.py && python scripts/chunk_wikichess.py && python scripts/ingest_chunks.py"
 
 echo "==> OK — collection 'wikichess_chunks' peuplée. Tu peux lancer ./vps-infra/deploy.sh"
