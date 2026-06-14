@@ -6,6 +6,14 @@
 # - Pas de ports exposés (Caddy global est le seul point d'entrée HTTPS).
 # - Backend + frontend rejoignent le réseau Docker `web` (où vit Caddy).
 # - Le réseau `chess_net` reste pour la com interne (backend ↔ Milvus/Mongo).
+#
+# SÉCURITÉ — `ports: []` sur mongo + milvus : en local docker-compose.yml publie
+# 27017 (Mongo) et 19530/9091 (Milvus) sur l'hôte pour le confort de dev. En prod
+# c'est une faille : Mongo tourne SANS auth, donc un port public = base ouverte à
+# Internet (des bots la vident, "MongoDB ransomware sweep"). Le backend joint
+# Mongo/Milvus via le réseau interne `chess_net`, jamais via l'hôte → on retire
+# toute publication de port. Ne JAMAIS exposer un datastore sans auth sur une IP
+# publique.
 
 services:
   frontend:
@@ -19,6 +27,13 @@ services:
     networks:
       - chess_net
       - web
+
+  # Datastores : aucun port publié sur l'hôte en prod (accès interne uniquement).
+  mongo:
+    ports: []
+
+  milvus:
+    ports: []
 
 networks:
   web:
