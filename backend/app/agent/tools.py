@@ -53,19 +53,32 @@ def build_tools(
 
     @tool
     async def opening_theory_lookup(fen: str) -> str:
-        """Look up theoretical moves played by masters from a known opening database.
+        """Look up master-level theoretical moves for a position (opening database).
 
-        Use this FIRST for any chess position. It returns the moves real players
-        have chosen historically, with their win rates and statistical context.
-        This is the canonical pedagogical source for opening guidance.
+        CORE — Moves strong players have historically chosen in THIS exact
+        position, with win/draw/loss stats. The canonical source for the book move.
+
+        WHEN TO USE — Call this FIRST for ANY message about a move or position.
+        Do NOT use for: conceptual "why" questions (use wikichess_search), or to
+        check an arbitrary move's legality (use list_legal_moves).
+
+        HOW — Queries an external master-games database (chessdb.cn), keyed by FEN.
+
+        LIMITATIONS — Only covers positions still in the opening book; deep, rare
+        or middlegame positions return an EMPTY 'moves' list. Gives statistics,
+        never the ideas behind the moves.
+
+        RELATIONSHIPS — Empty 'moves' => off-theory: fall back to
+        stockfish_evaluate. Non-empty => pair with wikichess_search for the
+        narrative behind the stats.
 
         Args:
-            fen: chess position in FEN notation.
+            fen: position in FEN, e.g.
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".
 
         Returns:
             JSON with: source, moves (list of {uci, san, score_centipawns, rank,
-            note, winrate}), opening_name, eco. An empty 'moves' list means the
-            position is OFF theory — fall back to stockfish_evaluate in that case.
+            note, winrate}), opening_name, eco.
         """
         try:
             result = await fetch_opening_moves(fen)
@@ -79,15 +92,29 @@ def build_tools(
 
     @tool
     async def list_legal_moves(fen: str) -> str:
-        """List ALL legal moves in the current position, in international SAN.
+        """List ALL legal moves in a position, in international SAN (rules engine).
 
-        Use this as a GUARDRAIL before citing ANY specific move (yours or the
-        opponent's) that did not come from opening_theory_lookup.moves[] or
-        stockfish_evaluate.best_move_san. The chess engine here is the source
-        of truth — if a move isn't in this list, it's illegal, period.
+        CORE — The exhaustive set of legal moves for the side to move. The
+        ground-truth legality oracle.
+
+        WHEN TO USE — As a GUARDRAIL before citing ANY move (yours, the opponent's,
+        a "typical reply") that did NOT come from opening_theory_lookup.moves[] or
+        stockfish_evaluate.best_move_san. If a move isn't in this list it's illegal
+        — say so honestly instead of inventing.
+        Do NOT use it to rank or evaluate moves (use stockfish_evaluate); it tells
+        you what's legal, not what's good.
+
+        HOW — Computed locally with python-chess from the FEN (no network, instant).
+
+        LIMITATIONS — Pure legality only: no evaluation, no ordering, no opening
+        context. Can be a long list in open positions.
+
+        RELATIONSHIPS — The safety net behind opening_theory_lookup and
+        stockfish_evaluate: verify any move those two didn't already vouch for.
 
         Args:
-            fen: chess position in FEN notation.
+            fen: position in FEN, e.g.
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".
 
         Returns:
             JSON with: side_to_move, moves (SAN list), is_check, is_game_over,
@@ -105,15 +132,28 @@ def build_tools(
 
     @tool
     async def stockfish_evaluate(fen: str) -> str:
-        """Get the best move and centipawn evaluation from the Stockfish engine.
+        """Get the engine's best move and centipawn evaluation (Stockfish).
 
-        Use this when the position is OFF theory (opening_theory_lookup returned
-        an empty moves list) or when you specifically need the engine's objective
-        assessment. Stockfish gives raw chess truth — translate it into pedagogical
-        language for the young player.
+        CORE — Stockfish's objective best move and numeric assessment of a position.
+
+        WHEN TO USE — When the position is OFF theory (opening_theory_lookup
+        returned an empty 'moves' list), or when you explicitly need the engine's
+        objective verdict (e.g. "is my position better?"). Translate the raw
+        numbers into pedagogical language — never dump centipawns as-is.
+        Do NOT call it FIRST on an in-theory opening position (start with
+        opening_theory_lookup; the book is more instructive than a cold engine line).
+
+        HOW — Runs the Stockfish UCI engine on the FEN to a fixed search depth.
+
+        LIMITATIONS — Gives the "objectively best" move, not the most instructive
+        one, and no narrative. A single line, not a plan.
+
+        RELATIONSHIPS — The fallback when opening_theory_lookup is empty. Moves it
+        returns are already legal; for moves NOT from here, use list_legal_moves.
 
         Args:
-            fen: chess position in FEN notation.
+            fen: position in FEN, e.g.
+                "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3".
 
         Returns:
             JSON with: best_move_uci, best_move_san, score_centipawns (POV white,
@@ -135,19 +175,34 @@ def build_tools(
 
     @tool
     async def wikichess_search(query: str) -> str:
-        """Search semantic chess knowledge for context on openings, plans, and concepts.
+        """Search semantic chess knowledge for context on openings, plans, concepts.
 
-        Use this when the user wants to UNDERSTAND a position or opening:
-        history, typical pawn structures, strategic ideas, famous games. Returns
-        the most relevant text chunks from Wikipedia articles on top openings.
-        NOT for finding moves — use opening_theory_lookup or stockfish_evaluate.
+        CORE — The most relevant passages explaining an opening's history, typical
+        pawn structures, strategic ideas and plans. Your NARRATIVE source.
+
+        WHEN TO USE — When the user wants to UNDERSTAND a position/opening (the
+        "why"), or to enrich move advice with ideas. Call it right after
+        opening_theory_lookup when the position is in book.
+        Do NOT use it to find or validate concrete moves (use
+        opening_theory_lookup / stockfish_evaluate / list_legal_moves).
+
+        HOW — Semantic (vector) search: embeds the query with OpenAI and matches it
+        against a Milvus index of Wikipedia opening articles. Top 5 chunks.
+
+        LIMITATIONS — The corpus only covers ~17 major openings (Italian, Sicilian,
+        Ruy Lopez, etc.) — niche lines may return nothing. Returns prose, never moves.
+
+        RELATIONSHIPS — Pairs with opening_theory_lookup (stats + narrative = a good
+        coaching answer). Empty 'hits' => rephrase once; if still empty, coach from
+        general principles without mentioning the gap.
 
         Args:
-            query: free-form text, preferably English (e.g., "Sicilian Najdorf plans").
+            query: free-form text, preferably English, e.g. "Sicilian Najdorf plans",
+                "Italian Game main ideas".
 
         Returns:
             JSON with: query, hits (list of {opening_name, section, text,
-            source_url, score}). Empty 'hits' = no relevant content; rephrase.
+            source_url, score}).
         """
         try:
             chunks = await search_chunks(
@@ -167,14 +222,26 @@ def build_tools(
 
     @tool
     async def find_chess_videos(opening_name: str) -> str:
-        """Find YouTube tutorial videos for a specific chess opening.
+        """Find YouTube tutorial videos for a named chess opening (YouTube Data API v3).
 
-        Use this ONLY when the user explicitly asks for a video, lesson, or
-        external resource. Do not spam video links on every turn — the user is
-        interacting with the board, not browsing YouTube.
+        CORE — Up to 3 relevant tutorial videos for a given opening name.
+
+        WHEN TO USE — ONLY when the user explicitly asks for a video/lesson/
+        resource, or accepts your offer of one. NEVER proactively, NEVER on every
+        move — the user is playing on the board, not browsing YouTube.
+        Do NOT pass a FEN — this tool needs a human-readable opening name.
+
+        HOW — Enriches 'opening_name' into a search query, then calls the YouTube API.
+
+        LIMITATIONS — Max 3 results. The free API quota is small (~100 searches/day
+        TOTAL); calling it needlessly exhausts it for everyone — be sparing.
+
+        RELATIONSHIPS — Get a reliable 'opening_name' from opening_theory_lookup
+        first. If it errors or returns nothing, keep coaching without a video —
+        never block on it.
 
         Args:
-            opening_name: literal opening name (e.g., "Italian Game", "Sicilian Defence").
+            opening_name: literal opening name, e.g. "Italian Game", "Sicilian Defence".
 
         Returns:
             JSON with: opening_name, query (server-enriched), items (list of
