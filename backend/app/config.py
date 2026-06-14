@@ -1,5 +1,6 @@
 import logging
 from typing import Literal
+from urllib.parse import quote_plus
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -55,15 +56,27 @@ class Settings(BaseSettings):
     YOUTUBE_API_KEY: str = ""
     YOUTUBE_API_BASE: str = "https://www.googleapis.com/youtube/v3"
 
-    # MongoDB (LangGraph checkpoints)
+    # MongoDB (LangGraph checkpoints + users auth)
     MONGO_HOST: str = "mongo"
     MONGO_PORT: int = 27017
     MONGO_DB: str = "chess_agent"
     MONGO_HOST_OVERRIDE: str | None = None  # dev local hors Docker → "localhost"
+    # Auth MongoDB : si renseignés, l'URI inclut les identifiants root. Vides =
+    # pas d'auth (toléré en dev local seulement). Ces mêmes variables servent
+    # à initialiser l'utilisateur root du conteneur (MONGO_INITDB_ROOT_* dans
+    # docker-compose.yml) → une seule source de vérité dans .env.
+    MONGO_USER: str = ""
+    MONGO_PASSWORD: str = ""
 
     @property
     def mongo_uri(self) -> str:
         host = self.MONGO_HOST_OVERRIDE or self.MONGO_HOST
+        if self.MONGO_USER and self.MONGO_PASSWORD:
+            # quote_plus : un mdp avec @ : / # casserait l'URI sinon.
+            # authSource=admin : le user root vit dans la base `admin`.
+            user = quote_plus(self.MONGO_USER)
+            pwd = quote_plus(self.MONGO_PASSWORD)
+            return f"mongodb://{user}:{pwd}@{host}:{self.MONGO_PORT}/?authSource=admin"
         return f"mongodb://{host}:{self.MONGO_PORT}"
 
     # Auth (JWT email/password) + quota par compte

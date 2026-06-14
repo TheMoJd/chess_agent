@@ -110,6 +110,13 @@ services:
   mongo:
     image: mongo:7
     container_name: chess_agent_mongo
+    # Auth : si MONGO_USER/MONGO_PASSWORD sont définis dans .env, l'image crée
+    # l'utilisateur root et ACTIVE l'authentification — MAIS uniquement sur un
+    # volume VIERGE (première init). Sur un volume déjà initialisé, il faut le
+    # recréer (cf. procédure DEPLOY.md). Vides = pas d'auth (dev local).
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
     ports:
       - "${MONGO_PORT:-27017}:27017"
     volumes:
