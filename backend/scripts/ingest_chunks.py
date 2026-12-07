@@ -126,7 +126,7 @@ def embed_batch(client: OpenAI, texts: list[str]) -> list[list[float]]:
         Chaque vecteur = list[float] de dimension EMBEDDING_DIM.
     """
     response = client.embeddings.create(model=EMBEDDING_MODEL, input=texts)
-    # on trie les embeddngs pour correspondre à l'ordre des chunks 
+    # on trie les embeddngs pour correspondre à l'ordre des chunks
     sorted_data = sorted(response.data, key=lambda e: e.index)
     return [e.embedding for e in sorted_data]
 
@@ -156,7 +156,7 @@ def insert_batch(
             "chunk_index": c["chunk_index"],
             "text": c["text"],
         }
-        for c, e in zip(chunks, embeddings)
+        for c, e in zip(chunks, embeddings, strict=False)
     ]
     result = collection.insert(rows)
     return result.insert_count

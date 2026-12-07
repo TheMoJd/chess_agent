@@ -14,12 +14,12 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.api.chat import _thread_id
 from app.api.deps import get_current_user, get_db
+from app.models.chat import ToolCallTrace
 from app.models.conversation import (
     ConversationMessages,
     ConversationSummary,
     HistoryMessage,
 )
-from app.models.chat import ToolCallTrace
 from app.models.user import UserPublic
 
 logger = logging.getLogger(__name__)

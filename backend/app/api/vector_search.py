@@ -18,8 +18,8 @@ async def vector_search(
     collection = request.app.state.milvus_collection
     client = request.app.state.openai_client
 
-    try: 
+    try:
         chunks = await search_chunks(q, collection, client, top_k=top_k)
     except WikichessSearchError as exc:
         raise HTTPException(status_code=503, detail=f"Recherche Wikichess indisponible: {exc}") from exc
-    return VectorSearchResponse(query=q, top_k=top_k, hits=chunks)  
+    return VectorSearchResponse(query=q, top_k=top_k, hits=chunks)

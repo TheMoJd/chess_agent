@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, Field
 
+
 class ChunkHit(BaseModel):
     opening_name: str = Field(
         ..., description="Nom de l'ouverture (titre de l'article Wikipedia source)."

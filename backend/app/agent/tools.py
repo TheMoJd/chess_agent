@@ -20,6 +20,8 @@ from pymilvus import Collection
 
 from app.services.chess_logic import (
     ChessLogicError,
+)
+from app.services.chess_logic import (
     list_legal_moves as fetch_legal_moves,
 )
 from app.services.chessdb import ChessDBError, fetch_opening_moves

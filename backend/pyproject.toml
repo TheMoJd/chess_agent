@@ -1,0 +1,21 @@
+[project]
+name = "chess-agent-backend"
+version = "0.1.0"
+description = "FastAPI + LangGraph backend of Chess Agent, an AI coach for chess openings."
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency injection relies on calls in default arguments.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Path", "fastapi.Query", "fastapi.Body"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
