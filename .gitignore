@@ -38,3 +38,5 @@ data/
 
 docs/soutenance
 .claude/
+# AI assistant / course brief (kept locally)
+CLAUDE.md
